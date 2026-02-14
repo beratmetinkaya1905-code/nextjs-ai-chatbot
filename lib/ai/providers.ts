@@ -8,7 +8,13 @@ import { isTestEnvironment } from "../constants";
 
 const THINKING_SUFFIX_REGEX = /-thinking$/;
 
-export const myProvider = isTestEnvironment
+const isMockMode =
+  process.env.USE_MOCK_AI === "true" ||
+  (!process.env.AI_GATEWAY_API_KEY &&
+    !process.env.VERCEL_AI_GATEWAY_API_KEY &&
+    process.env.NODE_ENV !== "production");
+
+export const myProvider = isTestEnvironment || isMockMode
   ? (() => {
       const {
         artifactModel,
@@ -28,8 +34,12 @@ export const myProvider = isTestEnvironment
   : null;
 
 export function getLanguageModel(modelId: string) {
-  if (isTestEnvironment && myProvider) {
-    return myProvider.languageModel(modelId);
+  if (myProvider) {
+    if (modelId.includes("reasoning") || modelId.endsWith("-thinking")) {
+      return myProvider.languageModel("chat-model-reasoning");
+    }
+
+    return myProvider.languageModel("chat-model");
   }
 
   const isReasoningModel =
@@ -48,14 +58,14 @@ export function getLanguageModel(modelId: string) {
 }
 
 export function getTitleModel() {
-  if (isTestEnvironment && myProvider) {
+  if (myProvider) {
     return myProvider.languageModel("title-model");
   }
   return gateway.languageModel("google/gemini-2.5-flash-lite");
 }
 
 export function getArtifactModel() {
-  if (isTestEnvironment && myProvider) {
+  if (myProvider) {
     return myProvider.languageModel("artifact-model");
   }
   return gateway.languageModel("anthropic/claude-haiku-4.5");

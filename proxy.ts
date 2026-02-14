@@ -17,6 +17,13 @@ export async function proxy(request: NextRequest) {
     return NextResponse.next();
   }
 
+  const isLocalModeWithoutDb =
+    process.env.NODE_ENV !== "production" && !process.env.POSTGRES_URL;
+
+  if (isLocalModeWithoutDb) {
+    return NextResponse.next();
+  }
+
   const token = await getToken({
     req: request,
     secret: process.env.AUTH_SECRET,

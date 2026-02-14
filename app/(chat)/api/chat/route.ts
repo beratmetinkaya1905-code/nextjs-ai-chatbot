@@ -38,6 +38,9 @@ import { type PostRequestBody, postRequestBodySchema } from "./schema";
 
 export const maxDuration = 60;
 
+const isLocalChatMode =
+  process.env.NODE_ENV !== "production" && !process.env.POSTGRES_URL;
+
 function getStreamContext() {
   try {
     return createResumableStreamContext({ waitUntil: after });
@@ -61,6 +64,39 @@ export async function POST(request: Request) {
   try {
     const { id, message, messages, selectedChatModel, selectedVisibilityType } =
       requestBody;
+
+    if (isLocalChatMode) {
+      const localMessages = (messages as ChatMessage[] | undefined) ??
+        (message ? [message as ChatMessage] : []);
+      const modelMessages = await convertToModelMessages(localMessages);
+
+      const localRequestHints = {
+        latitude: undefined,
+        longitude: undefined,
+        city: undefined,
+        country: undefined,
+      } as RequestHints;
+
+      const stream = createUIMessageStream({
+        execute: async ({ writer: dataStream }) => {
+          const result = streamText({
+            model: getLanguageModel(selectedChatModel),
+            system: systemPrompt({
+              selectedChatModel,
+              requestHints: localRequestHints,
+            }),
+            messages: modelMessages,
+            stopWhen: stepCountIs(5),
+          });
+
+          dataStream.merge(result.toUIMessageStream({ sendReasoning: true }));
+        },
+        generateId: generateUUID,
+        onError: () => "Oops, an error occurred!",
+      });
+
+      return createUIMessageStreamResponse({ stream });
+    }
 
     const session = await auth();
 

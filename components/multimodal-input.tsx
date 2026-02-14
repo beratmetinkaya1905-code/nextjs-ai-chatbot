@@ -35,6 +35,12 @@ import {
 import type { Attachment, ChatMessage } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import {
   PromptInput,
   PromptInputSubmit,
   PromptInputTextarea,
@@ -51,6 +57,37 @@ function setCookie(name: string, value: string) {
   const maxAge = 60 * 60 * 24 * 365; // 1 year
   // biome-ignore lint/suspicious/noDocumentCookie: needed for client-side cookie setting
   document.cookie = `${name}=${encodeURIComponent(value)}; path=/; max-age=${maxAge}`;
+}
+
+const promptTemplates = [
+  {
+    label: "İngilizce Planı",
+    value: "Bana 30 günlük İngilizce çalışma planı hazırla.",
+  },
+  {
+    label: "Kod Yardımı",
+    value: "React ile yapılacaklar listesi uygulaması kodu yaz.",
+  },
+  {
+    label: "E-posta Taslağı",
+    value: "Toplantı için profesyonel bir e-posta taslağı oluştur.",
+  },
+  {
+    label: "Seyahat Önerisi",
+    value: "İstanbul için hafta sonu gezi önerileri ver.",
+  },
+];
+
+
+function SpeakingBuddyIndicator() {
+  return (
+    <div className="absolute top-2 right-2 flex items-center gap-1 rounded-full border bg-background/95 px-2 py-1 text-xs shadow-sm">
+      <span aria-hidden="true">🧑</span>
+      <span aria-hidden="true" className="animate-pulse">💬</span>
+      <span aria-hidden="true">🤖</span>
+      <span className="hidden sm:inline">Konuşuyor...</span>
+    </div>
+  );
 }
 
 function PureMultimodalInput({
@@ -143,6 +180,64 @@ function PureMultimodalInput({
 
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [uploadQueue, setUploadQueue] = useState<string[]>([]);
+  const [isListening, setIsListening] = useState(false);
+  const recognitionRef = useRef<any>(null);
+
+  useEffect(() => {
+    return () => {
+      if (recognitionRef.current) {
+        recognitionRef.current.stop();
+      }
+    };
+  }, []);
+
+  const toggleVoiceInput = () => {
+    if (typeof window === "undefined") {
+      return;
+    }
+
+    const SpeechRecognition =
+      (window as Window & { webkitSpeechRecognition?: any }).webkitSpeechRecognition ||
+      (window as Window & { SpeechRecognition?: any }).SpeechRecognition;
+
+    if (!SpeechRecognition) {
+      toast.error("Tarayıcın sesli giriş özelliğini desteklemiyor.");
+      return;
+    }
+
+    if (isListening) {
+      recognitionRef.current?.stop();
+      setIsListening(false);
+      return;
+    }
+
+    const recognition = new SpeechRecognition();
+    recognition.lang = "tr-TR";
+    recognition.interimResults = false;
+    recognition.continuous = false;
+
+    recognition.onresult = (event: any) => {
+      const transcript = event.results?.[0]?.[0]?.transcript?.trim();
+      if (transcript) {
+        setInput((previous) =>
+          previous?.trim() ? `${previous.trim()} ${transcript}` : transcript
+        );
+      }
+    };
+
+    recognition.onerror = () => {
+      toast.error("Ses algılama sırasında bir hata oluştu.");
+      setIsListening(false);
+    };
+
+    recognition.onend = () => {
+      setIsListening(false);
+    };
+
+    recognition.start();
+    recognitionRef.current = recognition;
+    setIsListening(true);
+  };
 
   const submitForm = useCallback(() => {
     window.history.pushState({}, "", `/chat/${chatId}`);
@@ -317,7 +412,7 @@ function PureMultimodalInput({
       />
 
       <PromptInput
-        className="rounded-xl border border-border bg-background p-3 shadow-xs transition-all duration-200 focus-within:border-border hover:border-muted-foreground/50"
+        className="relative rounded-xl border border-border bg-background p-3 shadow-xs transition-all duration-200 focus-within:border-border hover:border-muted-foreground/50"
         onSubmit={(event) => {
           event.preventDefault();
           if (!input.trim() && attachments.length === 0) {
@@ -330,6 +425,8 @@ function PureMultimodalInput({
           }
         }}
       >
+        {input.trim().length > 0 && status === "ready" && <SpeakingBuddyIndicator />}
+
         {(attachments.length > 0 || uploadQueue.length > 0) && (
           <div
             className="flex flex-row items-end gap-2 overflow-x-scroll"
@@ -371,7 +468,7 @@ function PureMultimodalInput({
             maxHeight={200}
             minHeight={44}
             onChange={handleInput}
-            placeholder="Send a message..."
+            placeholder="Mesajını yaz..."
             ref={textareaRef}
             rows={1}
             value={input}
@@ -379,6 +476,17 @@ function PureMultimodalInput({
         </div>
         <PromptInputToolbar className="border-top-0! border-t-0! p-0 shadow-none dark:border-0 dark:border-transparent!">
           <PromptInputTools className="gap-0 sm:gap-0.5">
+            <PromptTemplateSelector setInput={setInput} />
+            <Button
+              className="aspect-square h-8 rounded-lg p-1 transition-colors hover:bg-accent"
+              data-testid="voice-input-button"
+              onClick={toggleVoiceInput}
+              title={isListening ? "Dinlemeyi Durdur" : "Sesli Mesaj"}
+              type="button"
+              variant="ghost"
+            >
+              {isListening ? "⏹️" : "🎤"}
+            </Button>
             <AttachmentsButton
               fileInputRef={fileInputRef}
               selectedModelId={selectedModelId}
@@ -494,7 +602,7 @@ function PureModelSelectorCompact({
         </Button>
       </ModelSelectorTrigger>
       <ModelSelectorContent>
-        <ModelSelectorInput placeholder="Search models..." />
+        <ModelSelectorInput placeholder="Modellerde ara..." />
         <ModelSelectorList>
           {Object.entries(modelsByProvider).map(
             ([providerKey, providerModels]) => (
@@ -532,6 +640,34 @@ function PureModelSelectorCompact({
 }
 
 const ModelSelectorCompact = memo(PureModelSelectorCompact);
+
+function PurePromptTemplateSelector({
+  setInput,
+}: {
+  setInput: Dispatch<SetStateAction<string>>;
+}) {
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button className="h-8 px-2" variant="ghost">
+          Şablonlar
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="start">
+        {promptTemplates.map((template) => (
+          <DropdownMenuItem
+            key={template.label}
+            onSelect={() => setInput(template.value)}
+          >
+            {template.label}
+          </DropdownMenuItem>
+        ))}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
+const PromptTemplateSelector = memo(PurePromptTemplateSelector);
 
 function PureStopButton({
   stop,

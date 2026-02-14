@@ -15,10 +15,10 @@ type SuggestedActionsProps = {
 
 function PureSuggestedActions({ chatId, sendMessage }: SuggestedActionsProps) {
   const suggestedActions = [
-    "What are the advantages of using Next.js?",
-    "Write code to demonstrate Dijkstra's algorithm",
-    "Help me write an essay about Silicon Valley",
-    "What is the weather in San Francisco?",
+    "Benim için modern bir portföy sitesi planı çıkar ve kodu başlat",
+    "Bir mobil uygulama için yaratıcı logo ve görsel konsept öner",
+    "İş fikrim için adım adım ürün geliştirme önerilerinde bulun",
+    "Kısa bir landing page metni ve renk paleti hazırla",
   ];
 
   return (
