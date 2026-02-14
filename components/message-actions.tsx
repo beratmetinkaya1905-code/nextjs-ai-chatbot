@@ -44,6 +44,24 @@ export function PureMessageActions({
     toast.success("Copied to clipboard!");
   };
 
+  const handleSpeak = () => {
+    if (!textFromParts) {
+      toast.error("Seslendirilecek metin bulunamadı!");
+      return;
+    }
+
+    if (typeof window === "undefined" || !window.speechSynthesis) {
+      toast.error("Tarayıcın sesli okuma özelliğini desteklemiyor.");
+      return;
+    }
+
+    window.speechSynthesis.cancel();
+    const utterance = new SpeechSynthesisUtterance(textFromParts);
+    utterance.lang = "tr-TR";
+    utterance.rate = 1;
+    window.speechSynthesis.speak(utterance);
+  };
+
   // User messages get edit (on hover) and copy actions
   if (message.role === "user") {
     return (
@@ -71,6 +89,10 @@ export function PureMessageActions({
     <Actions className="-ml-0.5">
       <Action onClick={handleCopy} tooltip="Copy">
         <CopyIcon />
+      </Action>
+
+      <Action onClick={handleSpeak} tooltip="Sesli Oku">
+        🔊
       </Action>
 
       <Action

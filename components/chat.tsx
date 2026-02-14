@@ -185,12 +185,35 @@ export function Chat({
     setMessages,
   });
 
+  const handleExportChat = () => {
+    const textContent = messages
+      .map((message) => {
+        const role = message.role === "user" ? "Kullanıcı" : "Asistan";
+        const content =
+          message.parts
+            ?.filter((part) => part.type === "text")
+            .map((part) => (part as { text: string }).text)
+            .join("\n") ?? "";
+        return `${role}: ${content}`;
+      })
+      .join("\n\n");
+
+    const blob = new Blob([textContent], { type: "text/plain;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `sohbet-${id}.txt`;
+    link.click();
+    URL.revokeObjectURL(url);
+  };
+
   return (
     <>
       <div className="overscroll-behavior-contain flex h-dvh min-w-0 touch-pan-y flex-col bg-background">
         <ChatHeader
           chatId={id}
           isReadonly={isReadonly}
+          onExport={handleExportChat}
           selectedVisibilityType={initialVisibilityType}
         />
 
